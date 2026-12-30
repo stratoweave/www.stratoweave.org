@@ -190,7 +190,7 @@ In a new shell navigate to the `sorespo/test/quicklab-srl`
 directory and get the configuration:
 ```shell
 cd sorespo/test/quicklab-srl
-make get-dev-config-ams-core-1 | sed -n '/<interface xmlns="urn:nokia.com:srlinux:chassis:interfaces">/,/<\/interface>/{H; /<\/interface>/{x; /<name>ethernet-1\/3<\/name>/p;};}'
+make get-dev-config-ams-core-1 | sed -n '/<interface xmlns="urn:nokia.com:srlinux:chassis:interfaces">/,/<\/interface>/{H; /<\/interface>/{s/.*//; x; /<name>ethernet-1\/3<\/name>/p;};}'
 ```
 {% </platform> %}
 
@@ -199,7 +199,7 @@ In a new Terminal navigate to the `/workspaces/sorespo/test/quicklab-srl`
 directory and get the configuration:
 ```shell
 cd test/quicklab-srl
-make get-dev-config-ams-core-1 | sed -n '/<interface xmlns="urn:nokia.com:srlinux:chassis:interfaces">/,/<\/interface>/{H; /<\/interface>/{x; /<name>ethernet-1\/3<\/name>/p;}}'
+make get-dev-config-ams-core-1 | sed -n '/<interface xmlns="urn:nokia.com:srlinux:chassis:interfaces">/,/<\/interface>/{H; /<\/interface>/{s/.*//; x; /<name>ethernet-1\/3<\/name>/p;};}'
 ```
 {% </platform> %}
 
@@ -270,12 +270,8 @@ class VrfInterface(base.VrfInterface):
 ```
 {% endraw %}
 
-After you have saved the file to disk, re-build the SORESPO binary
-to incorporate the change.
-
-
-Press *Ctrl+C* in the terminal window where SORESPO is running.
-In the same terminal window trigger a build:
+Save the file and press *Ctrl+C* in the terminal where SORESPO is running.
+In that terminal, trigger a build of SORESPO.
 
 {% <platform only="linux codespaces"> %}
 ```shell
@@ -300,10 +296,6 @@ make -C ../../ build-linux-x86_64
 ```
 {% </platform> %}
 
-*NOTE*: With `-C ../../` `make` runs the `build` recipe two
-levels up from the current directory, saving us the hassle of moving around in
-the directory structure.
-
 After the build has completed copy your updated binary into the lab and
 re-run and re-configure SORESPO:
 
@@ -318,7 +310,7 @@ make copy run-and-configure
 Wait a few seconds for SORESPO to apply your changes to the routers and
 repeat the steps above to validate your change was successful.
 ```shell
-make get-dev-config-ams-core-1 | sed -n '/<interface xmlns="urn:nokia.com:srlinux:chassis:interfaces">/,/<\/interface>/{H; /<\/interface>/{x; /<name>ethernet-1\/3<\/name>/p;}}'
+make get-dev-config-ams-core-1 | sed -n '/<interface xmlns="urn:nokia.com:srlinux:chassis:interfaces">/,/<\/interface>/{H; /<\/interface>/{s/.*//; x; /<name>ethernet-1\/3<\/name>/p;};}'
 ```
 
 The interface description has been applied to each of the VRF interfaces:
@@ -447,17 +439,8 @@ Modify `sorespo/src/sorespo/inter.act` to set an MTU on VRF interfaces:
 ```
 
 
-After you have saved the files to disk, you can re-build the SORESPO binary
-to incorporate the change. Press *Ctrl+C* in the terminal window
-where SORESPO is running.
-
-In the same terminal window, request the StratoWeave build system and
-Acton YANG parser to re-generate the codebase from the SORESPO YANG modules:
-```shell
-make -C ../../ gen
-```
-
-In the same terminal window trigger a build:
+Save both files. Press *Ctrl+C* in the terminal where SORESPO is running
+and rebuild it there.
 
 {% <platform only="linux codespaces"> %}
 ```shell
@@ -514,22 +497,14 @@ Part of the output will be a configuration instance for the `vrf-interface` on
 ...
 ```
 
-*Note*: In reality, You wouldn't likely hard-code the MTU in the Intermediate
-Transform. We would expect the MTU to be passed down from higher layers, e.g.
-from the CFS intent all the way down to the device configuration. But the
-development process from here on out is always the same.
-
 ### Propagating Configuration Values with SORESPO transforms
 
-Now that we know how to modify transform code and how to modify SORESPO YANG models,
-let's focus on how to integrate both together to modify a configuration from the 
-service model to the device.
+The intermediate transform now sets every VRF interface's MTU to `1500`.
+Next, use the MTU from each site's service configuration and pass it through
+the intermediate and RFS layers to the SR Linux subinterface.
 
-In this section, we show how can we build the necessary transform code to 
-propagate the `mtu` values from the L3 service model to the device.
-
-The MTU values are already present in the `ietf-l3vpn-svc.yang` module and their
-values can be found in the `svc-mtu` leaf from `sorespo/test/quicklab-srl/l3vpn-svc.xml`:
+In `sorespo/test/quicklab-srl/l3vpn-svc.xml`, the `svc-mtu` leaf for
+`SNA-1-1` already specifies an MTU of `9000` bytes.
 
 ```xml
 <site-network-accesses>
@@ -544,13 +519,11 @@ values can be found in the `svc-mtu` leaf from `sorespo/test/quicklab-srl/l3vpn-
 ...
 ```
 
-To propagate this value down to the device we need to extend the `inter` layer to allow
-StratoWeave to pass this value.
-
-Open `sorespo/spec/yang/inter/l3vpn-inter.yang` and add a new `endpoint-mtu` leaf to the `endpoint` list:
+In `sorespo/spec/yang/inter/l3vpn-inter.yang`, add an `endpoint-mtu` leaf
+to the `endpoint` list.
 
 ```diff
-    list endpoint {
+      list endpoint {
         key "device interface";
 
         leaf device {
@@ -567,174 +540,61 @@ Open `sorespo/spec/yang/inter/l3vpn-inter.yang` and add a new `endpoint-mtu` lea
           type string;
           mandatory true;
         }
-        leaf site-network-access {
-          type string;
-          mandatory true;
-        }
-        leaf provider-ipv4-address {
-          type string;
-          mandatory true;
-        }
-        leaf customer-ipv4-address {
-          type string;
-        }
-        leaf ipv4-prefix-length {
-          type uint8 {
-            range "0..32";
-          }
-          mandatory true;
-        }
-        container bgp {
-          presence "BGP enabled";
-          leaf as-number {
-            type uint32;
-            mandatory true;
-          }
-          leaf authentication-key {
-            type string;
-          }
-        }
-    }
 ```
 
-After changing the YANG module, we need to re-generate the codebase for SORESPO:
-
-```shell
-make -C ../../ gen
-```
-
-Now, open `sorespo/src/sorespo/cfs.act` to propagate the value from the cfs layer to the inter layer:
+Open `sorespo/src/sorespo/cfs.act` and update `L3VpnSite.transform` to
+pass the service MTU to the new endpoint leaf. In the derived Acton types,
+`svc-mtu` becomes `svc_mtu` and `endpoint-mtu` becomes `endpoint_mtu`.
 
 ```diff
-class L3VpnSite(base.L3VpnSite):
-    def transform(self, i):
-        print("CFS L3VPN Site transform running %s" % (i.site_id))
-        o = base.o_root()
-        for sna in i.site_network_accesses.site_network_access:
-            vpn_id = sna.vpn_attachment.vpn_id
-            bearer_ref = sna.bearer.bearer_reference
-+           link_params = sna.service
-            if bearer_ref is not None:
-                parts = bearer_ref.split(",")
-                device = parts[0]
-                interface = parts[1]
-            else:
-                device, interface = None, None
-            provider_ipv4_address = sna.ip_connection.ipv4.addresses.provider_address
-            customer_ipv4_address = sna.ip_connection.ipv4.addresses.customer_address
-            ipv4_len = sna.ip_connection.ipv4.addresses.prefix_length
-+           service_mtu = link_params.svc_mtu
-            if vpn_id is not None and device is not None and interface is not None and provider_ipv4_address is not None and ipv4_len is not None:
-                o_vpn = o.l3vpns.l3vpn.create(vpn_id)
-                o_ep = o_vpn.endpoint.create(device, interface,
+                o_ep = o_vpn.endpoint.create((device, interface),
                     site=i.site_id,
                     site_network_access=sna.site_network_access_id,
                     provider_ipv4_address=provider_ipv4_address,
                     customer_ipv4_address=customer_ipv4_address,
-                    ipv4_prefix_length=ipv4_len,
--                   endpoint_mtu=1500)
-+                   endpoint_mtu=service_mtu)
+-                   ipv4_prefix_length=ipv4_len)
++                   ipv4_prefix_length=ipv4_len,
++                   endpoint_mtu=sna.service.svc_mtu)
 ```
 
-Similarly, we need to do the same on the `inter` tranform code to propagate the value down to the `rfs` layer.
-
-Open `sorespo/src/sorespo/inter.act` and propagate the `mtu` value down to the `rfs` layer:
+Open `sorespo/src/sorespo/inter.act` and find `L3Vpn.transform`. Replace
+the fixed MTU from the previous exercise with the value from the endpoint.
 
 ```diff
-class L3Vpn(base.L3Vpn):
-    def transform(self, i):
-        print("Intermediate L3VPN transform running %s" % (i.name))
-        o = base.o_root()
-
-        for ep in i.endpoint:
-            rfs = o.rfs.create(ep.device)
-
-            # Get VRF id from vpn-id: acme-65501 -> 65501
-            rfs.vrf.create(i.name, description=i.description, id=u64(i.name.split("-")[1]))
-
             rfs.vrf_interface.create(ep.interface,
                 description="Customer VPN access %s [%s] in VPN %s" % (ep.site, ep.site_network_access, i.name),
                 vrf=i.name,
                 ipv4_address=ep.provider_ipv4_address,
--               ipv4_prefix_length=ep.ipv4_prefix_length)
-+               ipv4_prefix_length=ep.ipv4_prefix_length,
+                ipv4_prefix_length=ep.ipv4_prefix_length,
+-               mtu=1500)
 +               mtu=ep.endpoint_mtu)
 ```
 
-Now that we have the `mtu` from the service layer, we can propagate them to the device-specific models.
-
-By default, not all device XPaths are enabled on SORESPO. Thus, we need to enable the `ip-mtu` leaf from the SRLinux device model.
-
-**Note**: *In the future, such activation will not be necessary, and all device XPaths will be compiled by default.*
-
-Open `sorespo/spec/src/sorespo_gen.act` and add the `ip-mtu` leaf:
+SORESPO includes only selected paths from the SR Linux device model.
+In `sorespo/src/spec.act`, add the `ip-mtu` path to the `srl_paths` list
+so the build includes this leaf in the Acton type for a subinterface.
 
 ```diff
-    def transform_filter_srl(dt):
-        # Keep only the SRL configuration nodes that sorespo's RFS transforms
-        # actively write to.
-        paths = [
-    "/srl_nokia-system:system/name/host-name",
-    "/srl_nokia-if:interface/name",
-    "/srl_nokia-if:interface/description",
-    "/srl_nokia-if:interface/admin-state",
-    "/srl_nokia-if:interface/oper-state",
-    "/srl_nokia-if:interface/statistics",
-    "/srl_nokia-if:interface/statistics/in-unicast-packets",
-    "/srl_nokia-if:interface/vlan-tagging",
     "/srl_nokia-if:interface/subinterface/index",
     "/srl_nokia-if:interface/subinterface/description",
     "/srl_nokia-if:interface/subinterface/admin-state",
 +   "/srl_nokia-if:interface/subinterface/ip-mtu",
     "/srl_nokia-if:interface/subinterface/ipv4/admin-state",
-...
 ```
 
-Re-generate the SORESPO codebase:
-
-```shell
-make -C ../../ gen
-```
-
-Now we can modify the `rfs` transform to propagate the value to the device.
-Open `sorespo/src/sorespo/rfs.act` and modify the tranform from the `VrfInterface`.
-The objective is, when creating the vrf on the device, add the mtu values coming from the inter layer.
-As our lab `quicklab-srl` uses SRLinux as their edge routers, we modify the tranform for this device.
+Finally, in `sorespo/src/sorespo/rfs.act`, find the SR Linux branch of
+`VrfInterface.transform` where you added the interface description.
+Set `ip_mtu` on the subinterface using the MTU from the RFS layer.
 
 ```diff
-
-class VrfInterface(base.VrfInterface):
-    def transform(self, i, di):
-        if "Cisco-IOS-XR-um-hostname-cfg" in di.modules:
-        ...
-        elif "http://xml.juniper.net/netconf/junos/1.0" in di.modules or "junos-conf-root" in di.modules:
-        ...
-        elif "srl_nokia-system" in di.modules:
-            dev = srl25.root()
-
-            # Create the main interface
-            intf = dev.interface.create(main_intf, admin_state="enable", vlan_tagging=True)
-            intf.description = "Alex added this in {i.name}"
-
             # Create the subinterface
--           subif = intf.subinterface.create(u64(vlan_id), description=i.description, admin_state="enable")
-+           subif = intf.subinterface.create(u64(vlan_id), description=i.description, admin_state="enable", ip_mtu=i.mtu)
+            subif = intf.subinterface.create(u64(vlan_id), description=i.description, admin_state="enable")
++           subif.ip_mtu = i.mtu
             subif.vlan.encap.create_single_tagged().vlan_id = int(vlan_id)
-
-            # Configure IPv4 address if present
-            ipv4_address = i.ipv4_address
-            if ipv4_address is not None:
-                subif.ipv4.admin_state = "enable"
-                subif.ipv4.address.create("%s/%s" % (ipv4_address, str(i.ipv4_prefix_length)))
-
-            # Add interface to the correct network-instance (VRF)
-            ni = dev.network_instance.create(i.vrf)
-            ni.interface.create("%s.%s" % (main_intf, vlan_id))
-
-            return dev
 ```
 
-Now, we can trigger a build:
+Save all the files and press *Ctrl+C* in the terminal running SORESPO.
+Rebuild once to pick up the YANG, device schema, and transform changes.
 
 {% <platform only="linux codespaces"> %}
 ```shell
@@ -759,8 +619,9 @@ make -C ../../ build-linux-x86_64
 ```
 {% </platform> %}
 
-With the current code, if we modify the `mtu` values from the L3 service layer, we will observe its propagation to the device.
-Open `sorespo/test/quicklab-srl/l3vpn-svc.xml` and modify the `svc-mtu` value:
+To check that the MTU reaches the router, change `svc-mtu` for `SNA-1-1`
+in `sorespo/test/quicklab-srl/l3vpn-svc.xml` from `9000` to `8730`.
+The XML file is read at startup, so this edit needs no rebuild.
 
 ```diff
 <site-network-accesses>
@@ -776,26 +637,22 @@ Open `sorespo/test/quicklab-srl/l3vpn-svc.xml` and modify the `svc-mtu` value:
 ...
 ```
 
-
-Copy your updated binary into the lab and re-run to re-configure SORESPO:
-
-*WARNING*: Make sure the earlier SORESPO process has been stopped with *Ctrl+C*
-before starting it again. Otherwise you will end up with competing instances
-trying to manage the same lab.
+From `sorespo/test/quicklab-srl`, copy the new binary and configuration
+files into the lab and restart SORESPO.
 
 ```shell
 make copy run-and-configure
 ```
 
-Now, if we get `rfs` configuration, we can observe that the mtu is propagated:
+In the second terminal, check the RFS configuration.
 
 ```shell
 make get-config2 2>/dev/null | sed -n '/<vrf-interface[[:space:]>]/,/<\/vrf-interface>/p'
 ```
 
-The output will show a new leaf `mtu` with the value that we configured from the service layer.
+The MTU for `ethernet-1/3.100` should now be `8730`.
 
-```shell
+```xml
   <vrf-interface xmlns="http://example.com/sorespo-rfs">
     <name>ethernet-1/3.100</name>
     <description>Customer VPN access SITE-1 [SNA-1-1] in VPN acme-65501</description>
@@ -806,69 +663,23 @@ The output will show a new leaf `mtu` with the value that we configured from the
   </vrf-interface>
 ```
 
-Similarly, if we get the configuration from the device, we will observe that the mtu is configured accordingly.
-Get the configuration of the device with:
+Check the running configuration on `ams-core-1` with the same filter you
+used earlier.
 
 ```shell
-make get-dev-config-ams-core-1
+make get-dev-config-ams-core-1 | sed -n '/<interface xmlns="urn:nokia.com:srlinux:chassis:interfaces">/,/<\/interface>/{H; /<\/interface>/{s/.*//; x; /<name>ethernet-1\/3<\/name>/p;};}'
 ```
 
-If we filter out the interface we modified we can find the mtu modified.
-Do the following to filter the interface:
-```shell
-make get-dev-config-ams-core-1 2>/dev/null | awk '/<interface>/{b=$0 ORS;f=0;next} {b=b$0 ORS} /<name>ethernet-1\/3<\/name>/{f=1} /<\/interface>/{if(f && b ~ /<config>/) printf "%s",b}'
-```
-
-This will output the interface:
+Under `ethernet-1/3`, look for `ip-mtu` on subinterface `100`. Its value
+should match the `svc-mtu` you set for `SNA-1-1`.
 
 ```xml
-<interface>
-    <name>ethernet-1/3</name>
-    <config>
-        <name>ethernet-1/3</name>
-        <type xmlns:iana-if-type="urn:ietf:params:xml:ns:yang:iana-if-type">iana-if-type:ethernetCsmacd</type>
-        <enabled>true</enabled>
-    </config>
-    <subinterfaces>
-        <subinterface>
-            <index>100</index>
-            <config>
-                <index>100</index>
-                <description>Customer VPN access SITE-1 [SNA-1-1] in VPN acme-65501</description>
-                <enabled>true</enabled>
-            </config>
-            <ipv4 xmlns="http://openconfig.net/yang/interfaces/ip">
-                <addresses>
-                    <address>
-                        <ip>10.201.1.1</ip>
-                        <config>
-                            <ip>10.201.1.1</ip>
-                            <prefix-length>30</prefix-length>
-                        </config>
-                    </address>
-                </addresses>
-                <config>
-                    <enabled>true</enabled>
-                    <mtu>8730</mtu>
-                </config>
-            </ipv4>
-            <ipv6 xmlns="http://openconfig.net/yang/interfaces/ip">
-                <config>
-                    <mtu>8730</mtu>
-                </config>
-            </ipv6>
-            <vlan xmlns="http://openconfig.net/yang/vlan">
-                <match>
-                    <single-tagged>
-                        <config>
-                            <vlan-id>100</vlan-id>
-                        </config>
-                    </single-tagged>
-                </match>
-            </vlan>
-        </subinterface>
-    </subinterfaces>
-</interface>
+<subinterface>
+    <index>100</index>
+    ...
+    <ip-mtu>8730</ip-mtu>
+    ...
+</subinterface>
 ```
 
 ## What's Next
