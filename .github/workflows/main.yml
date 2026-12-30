@@ -31,8 +31,9 @@ jobs:
           fi
           printf '%s\n' "$SITE_DOMAIN" > static/CNAME
         if: github.ref == 'refs/heads/main'
-      # The interactive webui demo (served at /demo/webui/) is built fresh
-      # from the sorespo repo on every deploy; static/demo/ is gitignored.
+      # The interactive webui demo of sorespo (served at /demo/sorespo/; the
+      # old /demo/webui/ redirects there) is built fresh from the sorespo repo
+      # on every deploy; static/demo/ is gitignored.
       # Pin `ref` to a tag/SHA if sorespo main ever needs decoupling.
       - name: 'Checkout sorespo (webui demo source)'
         uses: actions/checkout@v7
@@ -42,8 +43,20 @@ jobs:
           path: sorespo-src
       - name: 'Set up bun'
         uses: oven-sh/setup-bun@v2
-      - name: 'Build webui demo into static/'
-        run: SORESPO_DIR="$GITHUB_WORKSPACE/sorespo-src" ./scripts/update-webui-demo.sh
+      - name: 'Build SORESPO webui demo into static/'
+        run: SORESPO_DIR="$GITHUB_WORKSPACE/sorespo-src" ./scripts/update-sorespo-demo.sh
+      # The DORSI webui demo (served at /demo/dorsi/, linked from the Data
+      # Center use case) is built the same way from the dorsi repo. `stable`
+      # is the newest dorsi commit that passed its CI; only webui/ is needed.
+      - name: 'Checkout dorsi (DORSI webui demo source)'
+        uses: actions/checkout@v7
+        with:
+          repository: stratoweave/dorsi
+          ref: stable
+          path: dorsi-src
+          sparse-checkout: webui
+      - name: 'Build DORSI webui demo into static/'
+        run: DORSI_DIR="$GITHUB_WORKSPACE/dorsi-src" ./scripts/update-dorsi-demo.sh
       - name: 'Build and deploy'
         uses: shalzz/zola-deploy-action@v0.23.1
         env:

@@ -3,9 +3,10 @@
 ## Build And Validate
 
 - Use `zola build` as the default validation command for site changes.
-- `static/demo/` is generated output (the sorespo webui demo, staged by
-  `scripts/update-webui-demo.sh` locally and built by CI on deploy). It is
-  gitignored — never hand-edit or commit it.
+- `static/demo/` is generated output (the sorespo and DORSI webui demos in
+  `static/demo/sorespo/` and `static/demo/dorsi/`, staged by
+  `scripts/update-sorespo-demo.sh` and `scripts/update-dorsi-demo.sh` locally
+  and built by CI on deploy). It is gitignored — never hand-edit or commit it.
 - When editing the homepage hero, validate both build success and the rendered visual result.
 
 ## Brand And Style Guide

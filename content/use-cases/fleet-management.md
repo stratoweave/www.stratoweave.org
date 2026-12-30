@@ -1,7 +1,7 @@
 +++
 title = "Fleet Management"
 description = "Complete software lifecycle management built right into your orchestration platform. Select a set of devices, define a target release, and let the system plan and execute the upgrade campaign."
-weight = 3
+weight = 500
 
 [extra.screenshot]
 src = "images/use-cases/fleet-management.png"
