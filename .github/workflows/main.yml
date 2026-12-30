@@ -58,7 +58,7 @@ jobs:
       - name: 'Build DORSI webui demo into static/'
         run: DORSI_DIR="$GITHUB_WORKSPACE/dorsi-src" ./scripts/update-dorsi-demo.sh
       - name: 'Build and deploy'
-        uses: shalzz/zola-deploy-action@v0.23.1
+        uses: shalzz/zola-deploy-action@v0.23.6
         env:
           BUILD_DIR: .
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
