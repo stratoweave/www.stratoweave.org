@@ -82,8 +82,7 @@ their repositories on every deploy (see `.github/workflows/main.yml`).
 
 The tutorial *Exploring the SORESPO Web UI* embeds the demo of the
 [sorespo](https://github.com/stratoweave/sorespo) webui, served from
-`/demo/sorespo/`. It used to be served from `/demo/webui/`, which now sends
-old links on to the new place.
+`/demo/sorespo/`.
 
 To preview it locally, clone sorespo next to this repository (or set
 `SORESPO_DIR`), install [bun](https://bun.sh/), and stage the build into the

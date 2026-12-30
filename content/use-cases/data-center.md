@@ -1,55 +1,75 @@
 +++
 title = "Data Center"
-description = "Build and run EVPN-VXLAN data center fabrics from a short description of switches, links, servers and tenants, across vendors, with live state and checks before every change."
-weight = 4
+description = "Provision multi-vendor EVPN-VXLAN data center fabrics, validate configuration changes, and monitor fabric health."
+weight = 400
 
 [extra.screenshot]
 src = "images/use-cases/data-center.png"
-alt = "DORSI overview showing a 3-stage fabric of seven switches from four vendors, with all twelve fabric links and eight servers reported up."
-caption = "A fabric of Nokia, Cisco, Juniper and Arista switches in the DORSI web UI, drawn with the live state of every link."
+alt = "DORSI dashboard showing four leaf switches connected to three spines, with all twelve uplinks and eight server connections up."
+caption = "DORSI shows link and eBGP session status across a fabric running Nokia SR Linux, Cisco NX-OS, Juniper vJunos-Switch, and Arista cEOS."
 width = 3380
 height = 2156
 +++
 
-Data center networks are built as IP fabrics: a Clos of leaf and spine switches
-with an EVPN-VXLAN overlay that carries the tenants' networks. The design is
-regular, but the configuration behind it is large and full of numbers that must
-agree across switches. StratoWeave's reference implementation for this use case,
+Modern data centers are composed of racks of servers interconnected by a
+leaf-spine IP fabric. An overlay using e.g. EVPN-VXLAN extends virtual networks
+across racks while keeping each tenant's traffic separate.
+
+Whether your physical data center network provides just the underlay or is
+also responsible for the overlay, StratoWeave provides a foundation for managing
+your IP fabric. Its reference implementation,
 the **[Data center ORchestration Sample for IP fabrics](https://github.com/stratoweave/dorsi) (DORSI)**,
-shows how to model a fabric once and let layered transforms derive and keep the
-configuration of every switch.
+demonstrates how layered transforms translate the underlay and overlay design into
+configuration for switches from different vendors.
 
-{{<demo_cta href="/demo/dorsi/" note="Runs in your browser on data captured from a four-vendor lab — nothing to install. Includes a guided tour." />}}
+{{<demo_cta href="/demo/dorsi/" note="Runs in your browser on sample data - nothing to install. Includes a guided tour." />}}
 
-## Describe the fabric, not the switches
+## Configure the IP underlay
 
-Name the switches with an id and a role, the links between them, the servers
-and their ports, and the tenants with their networks and VRFs. DORSI derives
-the rest: loopbacks, link addresses, AS numbers, eBGP on every link with BFD
-where the switch has it, VNIs, route targets, VLANs, and the LAGs and ethernet
-segments of dual-homed servers. The same model covers 3-stage and 5-stage fabrics, bridged and routed
-networks.
+Define the leaf and spine switches and the links between them. DORSI supports
+three-stage Clos fabrics as well as five-stage fabrics where super-spine
+switches interconnect multiple pods.
 
-## Mix vendors in one fabric
+StratoWeave's layered transforms derive loopback addresses and AS numbers
+for the switches, then configure IP addressing and eBGP peering at both ends
+of each fabric link. Vendor-specific transforms map this intent to
+configuration for each vendor's platform which StratoWeave then applies over
+the appropriate management protocol.
 
-The fabric model stays the same whichever switches you buy. Per-switch
-transforms turn it into the configuration each switch needs, and a device layer
-per vendor speaks its model over NETCONF: native YANG for Nokia SR Linux and
-Cisco NX-OS, Junos YANG for Juniper, OpenConfig with Arista's own models for
-Arista EOS. One fabric can combine all four, and traffic crosses between them
-over the same overlay.
+## Provision virtual networks for your tenants
 
-## Check before every change
+Define each tenant's virtual networks and specify which servers connect to
+each one. DORSI derives the VXLAN network identifiers (VNIs) and route targets
+for the EVPN-VXLAN overlay. It configures each virtual network only on the
+leaf switches that connect its servers.
 
-DORSI validates the whole fabric before it touches a switch. A change that
-would clash, such as two networks on one VLAN of a leaf, is refused with every
-problem listed, and no switch is changed. A valid change goes out to only the
-switches it affects.
+To route traffic between a tenant's web and database subnets, assign both
+networks to the same VRF and specify a gateway for each. DORSI configures
+the same anycast gateway on every leaf switch that serves a given subnet.
 
-## See the fabric as it runs
+## Migrate between vendors in phases
 
-Each transform subscribes to the state of what it configured: the interfaces
-and eBGP session of every link, LLDP neighbors to check the cabling, the
-networks and LAGs on each leaf. The web UI draws the fabric with this state and
-lists its problems. When someone changes a switch by hand, DORSI notices the
-drift and puts the configuration back.
+Start with one rack. Connect leaf switches from a new vendor to your
+existing spines and verify connectivity to servers in other racks. In DORSI's
+[four-vendor lab](https://github.com/stratoweave/dorsi/tree/main/test/fabric-3stage-mixed-all),
+the same web and database networks span leaf switches from Nokia, Cisco,
+Juniper, and Arista.
+
+StratoWeave keeps your tenant network definitions separate from
+vendor-specific switch configuration. You can reuse those definitions
+as you change platforms, reducing vendor lock-in. Migrating one rack at a
+time lets you keep existing switches in service until each rack is due for
+a refresh. This protects your investment in the fabric and avoids a
+lift-and-shift upgrade of the entire network.
+
+## Monitor fabric health
+
+The same transforms that configure the fabric also collect operational state
+from the switches. DORSI correlates interface and eBGP session state at both
+ends of each fabric link. It also compares the switch and port reported by
+LLDP with the expected topology to identify cabling errors.
+
+Use the web interface to see which uplinks are still available on each leaf
+switch and which servers have lost connectivity or redundancy. If anyone
+changes a managed setting directly on a switch, DORSI detects the configuration
+drift and can restore the intended configuration.
