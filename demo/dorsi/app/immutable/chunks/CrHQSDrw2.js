@@ -1,0 +1,1 @@
+var e=`{"devices":["leaf2","leaf1","leaf3","leaf4","spine1","spine2","spine3"]}`;export{e as default};
