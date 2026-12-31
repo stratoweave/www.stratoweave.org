@@ -41,6 +41,16 @@ published = "2026-11-03T09:00:35Z"
 duration = "35:10"
 
 [[videos]]
+id = "7chbraKaAbk"
+title = "Bringing Closed-Loop Automation To Transport Networks: An Introduction To StratoWeave"
+category = "conference-talks"
+description = "See how StratoWeave uses YANG models and telemetry to automate existing transport networks."
+presenters = "Ian Farrer"
+source = "ONE Summit 2026"
+published = "2026-12-15T22:53:56Z"
+duration = "19:22"
+
+[[videos]]
 id = "hX3gAQiu66Q"
 title = "StratoWeave: A Symphony of Abstractions"
 category = "conference-talks"
